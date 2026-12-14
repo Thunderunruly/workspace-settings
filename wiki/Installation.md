@@ -23,7 +23,7 @@ dsh plugin --profile <profile> add dsh-workspace-settings
 Install a pinned version or upgrade later:
 
 ```sh
-dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.1
 dsh plugin --profile <profile> add dsh-workspace-settings@latest
 ```
 

@@ -67,6 +67,9 @@
 - **官方文案与描述**：内置模式与权限按当前 DSH 语言显示，包括 **标准模式 / 聊天模式 /
   PTC 模式 / 极简模式 / 创造模式**、**仅可查看 / 工作区内修改 / 完全权限 / 自动审查**。
   模式菜单的描述直接读取 ui-agent-preset 的语言字典，不再由本插件抄一份。
+- **实时官方文案**：模式 / 权限 / 工作步骤展示 / 团队协作的名称与描述都在渲染时读取
+  官方客户端语言命名空间；内置模式的 key 由 preset id 推导，官方新增模式时会自动读取
+  对应字典，不需要改插件代码。
 - **即时保存**：每个下拉选择后立即写入，与通用设置一致；关闭对话框即保留已选项，仅失败时
   给出提示。
 - **原生外观**：菜单、弹窗、选择器与设置行都复用宿主原语和主题 token；设置页采用当前
@@ -97,7 +100,7 @@ dsh plugin --profile <profile> add dsh-workspace-settings
 安装指定版本或升级：
 
 ```sh
-dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.1
 dsh plugin --profile <profile> add dsh-workspace-settings@latest
 ```
 

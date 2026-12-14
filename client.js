@@ -91,6 +91,7 @@ window.__ModuleLoader__.load({
         'field.effortHint': '所选模型的推理强度；不选模型时跟随全局。',
         'field.team': '开启智能体团队协作',
         'field.teamHint': '通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。',
+        'field.noModels': '暂无可用模型',
         'field.inheritGlobal': '跟随全局默认',
         'field.inheritWithValue': '（{value}）',
         'field.modelDefault': '模型默认',
@@ -175,6 +176,7 @@ window.__ModuleLoader__.load({
         'field.effortHint': 'Reasoning effort for the selected model; inherits global without a model.',
         'field.team': 'Enable agent teamwork',
         'field.teamHint': 'Coordinate work and progress across agents with a shared task board for better results on complex tasks, with correspondingly higher token costs.',
+        'field.noModels': 'No models available',
         'field.inheritGlobal': 'Follow global default',
         'field.inheritWithValue': ' ({value})',
         'field.modelDefault': 'Model default',
@@ -272,18 +274,25 @@ window.__ModuleLoader__.load({
        ui-permission-presets. Read their registered dictionaries instead of
        carrying a second translation table here; custom presets keep the
        name/description their author declared on the Host. */
-    const PRESET_COPY_KEYS = {
-      standard: { name: 'presetStandardName', description: 'presetStandardDescription' },
-      chat: { name: 'presetChatName', description: 'presetChatDescription' },
-      ptc: { name: 'presetPtcName', description: 'presetPtcDescription' },
-      minimal: { name: 'presetMinimalName', description: 'presetMinimalDescription' },
-      cordis: { name: 'presetCordisName', description: 'presetCordisDescription' },
+    function camelCase(id) {
+      return String(id).replace(/-([a-z0-9])/g, (_, character) => character.toUpperCase())
     }
-    const PERMISSION_COPY_KEYS = {
-      'read-only': 'preset.readOnly',
-      'workspace-write': 'preset.workspaceWrite',
-      'danger-full-access': 'preset.fullAccess',
-      auto: 'auto.label',
+
+    /* ui-agent-preset names shipped preset copy `preset<Id>Name` and
+       `preset<Id>Description`; deriving the key keeps a future shipped mode
+       working without another mapping table here. */
+    function presetCopyKeys(id) {
+      const pascal = String(id).replace(/(^|-)([a-z0-9])/g, (_, __, character) => character.toUpperCase())
+      return { name: `preset${pascal}Name`, description: `preset${pascal}Description` }
+    }
+
+    /* ui-permission-presets follows `preset.<camelValue>` for the three
+       conventional values; Full access and Auto are the two historical
+       exceptions. An unknown future value still gets the conventional key. */
+    function permissionCopyKey(value) {
+      if (value === 'danger-full-access') return 'preset.fullAccess'
+      if (value === 'auto') return 'auto.label'
+      return `preset.${camelCase(value)}`
     }
     const PERMISSION_MENU_ICONS = {
       'read-only': 'PermissionIconReadOnlyRegular',
@@ -301,12 +310,13 @@ window.__ModuleLoader__.load({
     let officialPermissionText = null
     let officialTeamText = null
     let officialChatText = null
+    let officialModelText = null
 
     function officialText(fn, key, fallback) {
       if (fn === null) return fallback
       try {
         const value = fn(key)
-        return value === key ? fallback : value
+        return value === undefined || value === null || value === key ? fallback : value
       } catch {
         return fallback
       }
@@ -315,12 +325,12 @@ window.__ModuleLoader__.load({
     function displayPreset(catalog, id, copy, t) {
       const preset = catalog?.presets?.find((entry) => entry.id === id)
       const builtin = copy?.presets?.[id]
-      const key = PRESET_COPY_KEYS[id]?.name
+      const key = presetCopyKeys(id).name
       if (officialPresetText !== null && key !== undefined) {
         const official = officialPresetText(key)
-        if (official !== key) return official
+        if (official !== undefined && official !== key) return official
       }
-      if (builtin !== undefined && PRESET_COPY_KEYS[id] !== undefined) {
+      if (builtin !== undefined) {
         return t === undefined ? builtin : t(`preset.${id}`)
       }
       if (builtin !== undefined && (preset?.name === undefined || preset.name === id || preset.name === '')) return builtin
@@ -328,10 +338,10 @@ window.__ModuleLoader__.load({
     }
 
     function presetDescription(catalog, id, copy, t) {
-      const key = PRESET_COPY_KEYS[id]?.description
+      const key = presetCopyKeys(id).description
       if (officialPresetText !== null && key !== undefined) {
         const official = officialPresetText(key)
-        if (official !== key) return official
+        if (official !== undefined && official !== key) return official
       }
       const preset = catalog?.presets?.find((entry) => entry.id === id)
       return preset?.description
@@ -340,10 +350,10 @@ window.__ModuleLoader__.load({
     function displayPermission(catalog, value, copy, t) {
       const option = catalog?.permissions?.find((entry) => entry.value === value)
       const builtin = copy?.permissions?.[value]
-      const key = PERMISSION_COPY_KEYS[value]
+      const key = permissionCopyKey(value)
       if (officialPermissionText !== null && key !== undefined) {
         const official = officialPermissionText(key)
-        if (official !== key) return official
+        if (official !== undefined && official !== key) return official
       }
       if (builtin !== undefined) {
         return t === undefined ? builtin : t(`permission.${value}`)
@@ -354,7 +364,7 @@ window.__ModuleLoader__.load({
     function permissionDescription(catalog, value) {
       if (value === 'auto' && officialPermissionText !== null) {
         const official = officialPermissionText('auto.description')
-        if (official !== 'auto.description') return official
+        if (official !== undefined && official !== 'auto.description') return official
       }
       return catalog?.permissions?.find((entry) => entry.value === value)?.description
     }
@@ -1120,6 +1130,19 @@ window.__ModuleLoader__.load({
           : [{ value: '', label: t('field.modelDefault') }, ...efforts.map((effort) => ({ value: effort.id, label: effort.name }))]
       const teamLabel = officialText(officialTeamText, 'mode.label', t('field.team'))
       const teamHint = officialText(officialTeamText, 'mode.description', t('field.teamHint'))
+      const modeTitle = officialText(officialPresetText, 'nav', t('field.mode'))
+      const modeHintText = officialText(officialPresetText, 'seatHint', t('field.modeHint'))
+      const permissionTitle = officialText(officialPermissionText, 'title', t('field.permission'))
+      const permissionHintText = officialText(officialPermissionText, 'description', t('field.permissionHint'))
+      const modelTitle = officialText(officialModelText, 'menu.model', t('field.model'))
+      const modelHintText = modelOptions.length === 0
+        ? officialText(officialModelText, 'empty.models', t('field.noModels'))
+        : officialText(officialModelText, 'command.description', t('field.modelHint'))
+      const effortTitle = officialText(officialModelText, 'menu.effort', t('field.effort'))
+      const transcriptTitle = officialText(officialChatText, 'settings.transcript.title', t('field.transcript'))
+      const transcriptHintText = officialText(officialChatText, 'settings.transcript.description', t('field.transcriptHint'))
+      const collapseTitle = officialText(officialChatText, 'settings.collapse.title', t('field.collapse'))
+      const collapseHintText = officialText(officialChatText, 'settings.collapse.description', t('field.collapseHint'))
 
       return h(P.Modal, {
         open: true,
@@ -1133,8 +1156,8 @@ window.__ModuleLoader__.load({
         h(MenuSelect, {
           key: 'mode',
           t,
-          label: t('field.mode'),
-          hint: t('field.modeHint'),
+          label: modeTitle,
+          hint: modeHintText,
           value: form.preset,
           options: presetOptions,
           disabled: false,
@@ -1144,8 +1167,8 @@ window.__ModuleLoader__.load({
         h(MenuSelect, {
           key: 'permission',
           t,
-          label: t('field.permission'),
-          hint: t('field.permissionHint'),
+          label: permissionTitle,
+          hint: permissionHintText,
           value: form.permission,
           options: permissionOptions,
           disabled: false,
@@ -1155,8 +1178,8 @@ window.__ModuleLoader__.load({
         h(ModelSelect, {
           key: 'model',
           t,
-          label: t('field.model'),
-          hint: t('field.modelHint'),
+          label: modelTitle,
+          hint: modelHintText,
           value: form.modelKey,
           models: modelOptions,
           inheritLabel: inheritModelLabel,
@@ -1172,7 +1195,7 @@ window.__ModuleLoader__.load({
         h(MenuSelect, {
           key: 'effort',
           t,
-          label: t('field.effort'),
+          label: effortTitle,
           hint: selectedModel === undefined
             ? t('field.chooseModelFirst')
             : efforts.length === 0 ? t('field.noEffort') : t('field.effortHint'),
@@ -1195,8 +1218,8 @@ window.__ModuleLoader__.load({
         h(MenuSelect, {
           key: 'transcript',
           t,
-          label: t('field.transcript'),
-          hint: t('field.transcriptHint'),
+          label: transcriptTitle,
+          hint: transcriptHintText,
           value: form.transcriptView,
           options: transcriptOptions,
           disabled: false,
@@ -1206,8 +1229,8 @@ window.__ModuleLoader__.load({
         h(MenuSelect, {
           key: 'collapse',
           t,
-          label: t('field.collapse'),
-          hint: t('field.collapseHint'),
+          label: collapseTitle,
+          hint: collapseHintText,
           value: form.collapseTiming,
           options: collapseOptions,
           disabled: false,
@@ -1737,6 +1760,12 @@ window.__ModuleLoader__.load({
           if (typeof chatText === 'function') officialChatText = chatText
         } catch {
           officialChatText = null
+        }
+        try {
+          const modelText = ctx.locale.bind('model')
+          if (typeof modelText === 'function') officialModelText = modelText
+        } catch {
+          officialModelText = null
         }
         const client = createClientActions(ctx)
 

@@ -76,6 +76,10 @@ follow it too.*
   Creator mode** and **Read Only / Workspace Write / Full access / Auto review**. Mode menu
   descriptions are read from ui-agent-preset's locale dictionaries, so they stay in sync
   instead of being copied into this plugin.
+- **Live official copy, not a fork** — mode/permission labels and descriptions, work-details
+  copy and the agent-teamwork label/description are read from the official client locale
+  namespaces at render time. Built-in copy keys are derived from the preset id, so a newly
+  shipped mode picks up its own dictionary without a plugin code change.
 - **Immediate save** — every selector writes on change, exactly like General Settings;
   closing the dialog keeps what you picked and only failures are surfaced.
 - **Native chrome** — the menu, modal, selectors and settings rows reuse the host primitives
@@ -110,7 +114,7 @@ dsh plugin --profile <profile> add dsh-workspace-settings
 Install a pinned version or upgrade later:
 
 ```sh
-dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.1
 dsh plugin --profile <profile> add dsh-workspace-settings@latest
 ```
 

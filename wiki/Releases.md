@@ -8,6 +8,13 @@ Semantic versioning. The plugin targets DSH `0.3.0-rc.1` and declares
 `engines.dsh = ">=0.3.0-rc.1 <0.4.0-0"`. Breaking DSH integrations may require a matching
 plugin release even when the plugin's own behavior is unchanged.
 
+## v1.2.1 — 2026-12-14
+
+- All user-visible product copy is now read live from the official client locale namespaces
+  (`settings.agentPreset`, `settings.permission`, `agent-team`, `chat`, `model`). The dialog
+  no longer carries its own copies as the primary source, and built-in preset copy keys are
+  derived from the preset id so future shipped modes resolve automatically.
+
 ## v1.2.0 — 2026-12-14
 
 First release targeting DSH 0.3.
