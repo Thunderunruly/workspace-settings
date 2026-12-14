@@ -89,8 +89,8 @@ window.__ModuleLoader__.load({
         'field.modelHint': '新会话首个请求使用的模型。',
         'field.effort': '强度',
         'field.effortHint': '所选模型的推理强度；不选模型时跟随全局。',
-        'field.team': '启用智能体团队协作',
-        'field.teamHint': '通过共享任务板协调多个智能体的分工与进度；复杂任务表现更好，token 开销也更高。',
+        'field.team': '开启智能体团队协作',
+        'field.teamHint': '通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。',
         'field.inheritGlobal': '跟随全局默认',
         'field.inheritWithValue': '（{value}）',
         'field.modelDefault': '模型默认',
@@ -174,7 +174,7 @@ window.__ModuleLoader__.load({
         'field.effort': 'Effort',
         'field.effortHint': 'Reasoning effort for the selected model; inherits global without a model.',
         'field.team': 'Enable agent teamwork',
-        'field.teamHint': 'Coordinate work and progress across agents with a shared task board for better results on complex tasks, at correspondingly higher token costs.',
+        'field.teamHint': 'Coordinate work and progress across agents with a shared task board for better results on complex tasks, with correspondingly higher token costs.',
         'field.inheritGlobal': 'Follow global default',
         'field.inheritWithValue': ' ({value})',
         'field.modelDefault': 'Model default',
@@ -285,8 +285,32 @@ window.__ModuleLoader__.load({
       'danger-full-access': 'preset.fullAccess',
       auto: 'auto.label',
     }
+    const PERMISSION_MENU_ICONS = {
+      'read-only': 'PermissionIconReadOnlyRegular',
+      'workspace-write': 'PermissionIconWorkspaceWriteRegular',
+      'danger-full-access': 'PermissionIconFullAccessRegular',
+      auto: 'PermissionIconAutoReviewRegular',
+    }
+    const PERMISSION_TRIGGER_ICONS = {
+      'read-only': 'PermissionIconReadOnlyMedium',
+      'workspace-write': 'PermissionIconWorkspaceWriteMedium',
+      'danger-full-access': 'PermissionIconFullAccessMedium',
+      auto: 'PermissionIconAutoReviewMedium',
+    }
     let officialPresetText = null
     let officialPermissionText = null
+    let officialTeamText = null
+    let officialChatText = null
+
+    function officialText(fn, key, fallback) {
+      if (fn === null) return fallback
+      try {
+        const value = fn(key)
+        return value === key ? fallback : value
+      } catch {
+        return fallback
+      }
+    }
 
     function displayPreset(catalog, id, copy, t) {
       const preset = catalog?.presets?.find((entry) => entry.id === id)
@@ -335,12 +359,44 @@ window.__ModuleLoader__.load({
       return catalog?.permissions?.find((entry) => entry.value === value)?.description
     }
 
+    function permissionMenuIcon(value) {
+      const name = PERMISSION_MENU_ICONS[value]
+      return name === undefined ? undefined : icon(name)
+    }
+
+    function permissionTriggerIcon(value) {
+      const name = PERMISSION_TRIGGER_ICONS[value]
+      return name === undefined ? undefined : icon(name)
+    }
+
+    function permissionBadge() {
+      return officialText(officialPermissionText, 'auto.badge', 'EXP')
+    }
+
     function transcriptLabel(copy, value, t) {
+      const key = {
+        compact: 'settings.transcript.compact',
+        standard: 'settings.transcript.standard',
+        detailed: 'settings.transcript.detailed',
+        verbose: 'settings.transcript.verbose',
+      }[value]
+      if (key !== undefined) {
+        const official = officialText(officialChatText, key, undefined)
+        if (official !== undefined) return official
+      }
       if (copy?.transcript?.[value] !== undefined && t !== undefined) return t(`transcript.${value}`)
       return copy?.transcript?.[value] ?? value
     }
 
     function collapseLabel(copy, value, t) {
+      const key = {
+        completion: 'settings.collapse.completion',
+        'next-input': 'settings.collapse.nextInput',
+      }[value]
+      if (key !== undefined) {
+        const official = officialText(officialChatText, key, undefined)
+        if (official !== undefined) return official
+      }
       if (copy?.collapse?.[value] !== undefined && t !== undefined) return t(`collapse.${value}`)
       return copy?.collapse?.[value] ?? value
     }
@@ -373,11 +429,14 @@ window.__ModuleLoader__.load({
 .wsx-selector:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .wsx-selector:disabled{color:var(--dsw-alias-label-dimmed);background:var(--dsw-alias-fill-tsp-secondary);cursor:default}
 .wsx-selector-label{display:flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsx-selector-icon{display:inline-flex;flex:none;align-items:center;justify-content:center}
 .wsx-row>span{display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:60%}
 .wsx-row>span>.wsx-selector{max-width:100%;flex:1 1 auto}
 .wsx-menu-item{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:320px;padding:2px 0}
 .wsx-menu-item-name{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 .wsx-menu-item-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:normal;overflow-wrap:anywhere}
+.wsx-menu-badge{flex:none;color:var(--dsw-alias-label-tertiary);font-size:8px;line-height:10px;font-weight:500;letter-spacing:.2px}
+.wsx-menu-label-with-badge{display:inline-flex;align-items:center;gap:4px;min-width:0}
 /* Searchable provider-grouped model menu, following the host's native
    ModelSelect geometry (search row, sticky provider headers, 34px rows). */
 .wsx-model-popover{position:fixed;z-index:2147483001;display:flex;flex-direction:column;padding:4px;overflow:hidden;pointer-events:auto;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);box-shadow:var(--dsw-elevation-prominent,0 8px 24px rgba(0,0,0,.28));max-height:min(360px,calc(100vh - 96px))}
@@ -598,6 +657,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'desc', className: 'wsx-menu-item-desc' }, option.description),
           ]),
         ...(option.disabled === true ? { disabled: true } : {}),
+        ...(option.icon === undefined ? {} : { icon: option.icon }),
       }))
       const anchor = h('button', {
         type: 'button',
@@ -608,6 +668,9 @@ window.__ModuleLoader__.load({
         'aria-label': label,
         onClick: () => setOpen((currentOpen) => !currentOpen),
       }, [
+        current?.triggerIcon === undefined
+          ? null
+          : h('span', { key: 'icon', className: 'wsx-selector-icon' }, current.triggerIcon),
         h('span', { key: 'value', className: 'wsx-selector-label' }, current?.label ?? placeholder ?? ''),
         icon('IconChevronDownOutlineRegular', { key: 'chevron', className: 'wsx-chevron' }),
       ])
@@ -1005,12 +1068,14 @@ window.__ModuleLoader__.load({
       const presetOptions = [{
         value: '',
         label: `${t('field.inheritGlobal')}${catalog.defaultPreset ? t('field.inheritWithValue', { value: displayPreset(catalog, catalog.defaultPreset, copy, t) }) : ''}`,
+        triggerIcon: icon('IconAgentPresetOutlineRegular'),
       }, ...catalog.presets.map((preset) => ({
         value: preset.id,
         label: `${displayPreset(catalog, preset.id, copy, t)}${typeof preset.broken === 'string' ? ' ⚠' : ''}`,
         ...(presetDescription(catalog, preset.id, copy, t) === undefined
           ? {}
           : { description: presetDescription(catalog, preset.id, copy, t) }),
+        triggerIcon: icon('IconAgentPresetOutlineRegular'),
         disabled: typeof preset.broken === 'string',
       }))]
 
@@ -1019,10 +1084,14 @@ window.__ModuleLoader__.load({
         label: `${t('field.inheritGlobal')}${catalog.defaultPermission ? t('field.inheritWithValue', { value: displayPermission(catalog, catalog.defaultPermission, copy, t) }) : ''}`,
       }, ...catalog.permissions.map((permission) => ({
         value: permission.value,
-        label: displayPermission(catalog, permission.value, copy, t),
-        ...(permissionDescription(catalog, permission.value) === undefined
-          ? {}
-          : { description: permissionDescription(catalog, permission.value) }),
+        label: permission.value === 'auto'
+          ? h('span', { className: 'wsx-menu-label-with-badge' }, [
+            h('span', { key: 'text' }, displayPermission(catalog, permission.value, copy, t)),
+            h('span', { key: 'badge', className: 'wsx-menu-badge' }, permissionBadge()),
+          ])
+          : displayPermission(catalog, permission.value, copy, t),
+        icon: permissionMenuIcon(permission.value),
+        triggerIcon: permissionTriggerIcon(permission.value),
       }))]
 
       const transcriptOptions = [{
@@ -1048,6 +1117,8 @@ window.__ModuleLoader__.load({
         : efforts.length === 0
           ? [{ value: '', label: t('field.noEffort') }]
           : [{ value: '', label: t('field.modelDefault') }, ...efforts.map((effort) => ({ value: effort.id, label: effort.name }))]
+      const teamLabel = officialText(officialTeamText, 'mode.label', t('field.team'))
+      const teamHint = officialText(officialTeamText, 'mode.description', t('field.teamHint'))
 
       return h(P.Modal, {
         open: true,
@@ -1111,11 +1182,11 @@ window.__ModuleLoader__.load({
         }),
         h(FieldRow, {
           key: 'team',
-          label: t('field.team'),
-          hint: t('field.teamHint'),
+          label: teamLabel,
+          hint: teamHint,
           control: h(P.Switch, {
             checked: form.team === true,
-            label: t('field.team'),
+            label: teamLabel,
             onChange: (checked) => update({ team: checked === true }),
           }),
         }),
@@ -1651,6 +1722,18 @@ window.__ModuleLoader__.load({
           if (typeof permissionText === 'function') officialPermissionText = permissionText
         } catch {
           officialPermissionText = null
+        }
+        try {
+          const teamText = ctx.locale.bind('agent-team')
+          if (typeof teamText === 'function') officialTeamText = teamText
+        } catch {
+          officialTeamText = null
+        }
+        try {
+          const chatText = ctx.locale.bind('chat')
+          if (typeof chatText === 'function') officialChatText = chatText
+        } catch {
+          officialChatText = null
         }
         const client = createClientActions(ctx)
 
