@@ -445,6 +445,12 @@ export function apply(ctx) {
           ...catalog.default.reasoningEffort === undefined ? {} : { reasoningEffort: catalog.default.reasoningEffort },
         }
       }
+      if (models.length === 0) {
+        logger.warn(
+          `workspace-settings: model catalog returned no models (groups=${catalog?.groups?.length ?? 0}, `
+          + `failures=${(catalog?.failures ?? []).map((failure) => `${failure.id}:${failure.message}`).join('; ') || 'none'})`,
+        )
+      }
       return { models, defaultModel }
     }).catch((error) => {
       logger.warn(`workspace-settings: model catalog unavailable: ${String(error)}`)
