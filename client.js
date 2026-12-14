@@ -73,6 +73,7 @@ window.__ModuleLoader__.load({
       zh: {
         nav: '工作区设置',
         'page.title': '工作区设置',
+        'page.groupTitle': '工作区默认值',
         'page.description': '为每个工作区保存新会话的模式、权限、模型与推理强度。设置只影响该工作区之后新建（或复用的空白）会话；会话内的临时修改仍然优先。',
         'page.empty': '还没有工作区。先在侧边栏创建一个工作区，再回来为它设置默认值。',
         'page.loading': '正在读取工作区与可选项…',
@@ -101,6 +102,7 @@ window.__ModuleLoader__.load({
         'field.providerAccount': 'DeepSeek 账号',
         'field.providerOfficial': 'DeepSeek',
         'preset.standard': '标准模式',
+        'preset.chat': '聊天模式',
         'preset.ptc': 'PTC 模式',
         'preset.minimal': '极简模式',
         'preset.cordis': '创造模式',
@@ -155,6 +157,7 @@ window.__ModuleLoader__.load({
       en: {
         nav: 'Workspace Settings',
         'page.title': 'Workspace Settings',
+        'page.groupTitle': 'Workspace defaults',
         'page.description': 'Save default mode, permissions, model and reasoning effort per workspace. Defaults apply to new (or reused blank) sessions created in that workspace; in-session overrides still win.',
         'page.empty': 'No workspaces yet. Create one in the sidebar, then come back to set its defaults.',
         'page.loading': 'Loading workspaces and options…',
@@ -183,6 +186,7 @@ window.__ModuleLoader__.load({
         'field.providerAccount': 'DeepSeek Account',
         'field.providerOfficial': 'DeepSeek',
         'preset.standard': 'Standard mode',
+        'preset.chat': 'Chat mode',
         'preset.ptc': 'PTC mode',
         'preset.minimal': 'Minimal mode',
         'preset.cordis': 'Creator mode',
@@ -246,13 +250,13 @@ window.__ModuleLoader__.load({
      */
     const LOCALE_COPY = {
       zh: {
-        presets: { standard: '标准模式', ptc: 'PTC 模式', minimal: '极简模式', cordis: '创造模式' },
+        presets: { standard: '标准模式', chat: '聊天模式', ptc: 'PTC 模式', minimal: '极简模式', cordis: '创造模式' },
         permissions: { 'read-only': '仅可查看', 'workspace-write': '工作区内修改', 'danger-full-access': '完全权限', auto: '自动审查' },
         transcript: { compact: '简洁', standard: '标准', detailed: '详细', verbose: '完全展开' },
         collapse: { completion: '回答结束后', 'next-input': '下次有新消息时' },
       },
       en: {
-        presets: { standard: 'Standard mode', ptc: 'PTC mode', minimal: 'Minimal mode', cordis: 'Creator mode' },
+        presets: { standard: 'Standard mode', chat: 'Chat mode', ptc: 'PTC mode', minimal: 'Minimal mode', cordis: 'Creator mode' },
         permissions: { 'read-only': 'Read Only', 'workspace-write': 'Workspace Write', 'danger-full-access': 'Full access', auto: 'Auto review' },
         transcript: { compact: 'Compact', standard: 'Standard', detailed: 'Detailed', verbose: 'Verbose' },
         collapse: { completion: 'On completion', 'next-input': 'On next message' },
@@ -264,29 +268,71 @@ window.__ModuleLoader__.load({
       return name.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
     }
 
-    const BUILTIN_PRESET_IDS = new Set(['standard', 'ptc', 'minimal', 'cordis'])
+    /* The shipped preset/permission copy belongs to ui-agent-preset and
+       ui-permission-presets. Read their registered dictionaries instead of
+       carrying a second translation table here; custom presets keep the
+       name/description their author declared on the Host. */
+    const PRESET_COPY_KEYS = {
+      standard: { name: 'presetStandardName', description: 'presetStandardDescription' },
+      chat: { name: 'presetChatName', description: 'presetChatDescription' },
+      ptc: { name: 'presetPtcName', description: 'presetPtcDescription' },
+      minimal: { name: 'presetMinimalName', description: 'presetMinimalDescription' },
+      cordis: { name: 'presetCordisName', description: 'presetCordisDescription' },
+    }
+    const PERMISSION_COPY_KEYS = {
+      'read-only': 'preset.readOnly',
+      'workspace-write': 'preset.workspaceWrite',
+      'danger-full-access': 'preset.fullAccess',
+      auto: 'auto.label',
+    }
+    let officialPresetText = null
+    let officialPermissionText = null
 
     function displayPreset(catalog, id, copy, t) {
       const preset = catalog?.presets?.find((entry) => entry.id === id)
       const builtin = copy?.presets?.[id]
-      // The shipped presets are product copy owned by ui-agent-preset; the
-      // Host roster serializes their Chinese canonical name even when the UI
-      // locale is English. Built-ins therefore always use the active locale's
-      // product copy; custom presets keep the name their author gave them.
-      if (builtin !== undefined && BUILTIN_PRESET_IDS.has(id)) {
+      const key = PRESET_COPY_KEYS[id]?.name
+      if (officialPresetText !== null && key !== undefined) {
+        const official = officialPresetText(key)
+        if (official !== key) return official
+      }
+      if (builtin !== undefined && PRESET_COPY_KEYS[id] !== undefined) {
         return t === undefined ? builtin : t(`preset.${id}`)
       }
       if (builtin !== undefined && (preset?.name === undefined || preset.name === id || preset.name === '')) return builtin
       return preset?.name ?? builtin ?? id
     }
 
+    function presetDescription(catalog, id, copy, t) {
+      const key = PRESET_COPY_KEYS[id]?.description
+      if (officialPresetText !== null && key !== undefined) {
+        const official = officialPresetText(key)
+        if (official !== key) return official
+      }
+      const preset = catalog?.presets?.find((entry) => entry.id === id)
+      return preset?.description
+    }
+
     function displayPermission(catalog, value, copy, t) {
       const option = catalog?.permissions?.find((entry) => entry.value === value)
       const builtin = copy?.permissions?.[value]
+      const key = PERMISSION_COPY_KEYS[value]
+      if (officialPermissionText !== null && key !== undefined) {
+        const official = officialPermissionText(key)
+        if (official !== key) return official
+      }
       if (builtin !== undefined) {
         return t === undefined ? builtin : t(`permission.${value}`)
       }
       return displayTitleCase(option?.name ?? value)
+    }
+
+    function permissionDescription(catalog, value) {
+      if (value === 'auto' && officialPermissionText !== null) {
+        const official = officialPermissionText('auto.description')
+        if (official !== 'auto.description') return official
+      }
+      return catalog?.permissions?.find((entry) => entry.value === value)?.description
     }
 
     function transcriptLabel(copy, value, t) {
@@ -303,19 +349,35 @@ window.__ModuleLoader__.load({
     const CSS = `
 .wsx-root{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:visible}
 .wsx-root *{box-sizing:border-box}
-.wsx-page{display:flex;flex-direction:column;width:100%;min-width:0}
+.wsx-page{display:flex;flex-direction:column;width:100%;min-width:0;gap:28px;padding:8px 0}
+.wsx-page-title{margin:0 0 -4px;color:var(--dsw-alias-label-primary);font-size:18px;font-weight:500;line-height:28px}
+.wsx-group{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wsx-group-title{margin:0;color:var(--dsw-alias-label-primary);font-size:13px;font-weight:500;line-height:22px}
+.wsx-card{min-width:0;padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xl,12px);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-module-platform))}
+.wsx-page-row{display:flex;align-items:center;gap:24px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.wsx-page-row:last-child{border-bottom:none}
+.wsx-page-row .wsx-row-text{padding-right:0;min-width:0}
+.wsx-page-row .wsx-row-desc{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.wsx-row-action{flex:none;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
+.wsx-row-action:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.wsx-card>.wsx-empty,.wsx-card>.wsx-status{padding:16px 0}
 /* Row and selector geometry copied from the host's official PermissionRow
    settings row (ui-permission-presets): title 14/22 regular, description
    12/18 tertiary, filled 36px selector with trailing chevron. */
-.wsx-row{border-bottom:.5px solid var(--dsw-alias-border-l2);align-items:center;gap:8px;padding:16px 0;display:flex}
+.wsx-row{border-bottom:.5px solid var(--dsw-alias-border-l2);align-items:center;gap:16px;padding:16px 0;display:flex}
 .wsx-row:last-child{border-bottom:none}
-.wsx-row-text{flex-direction:column;flex:1;gap:4px;min-width:160px;padding-right:48px;display:flex}
+.wsx-row-text{flex-direction:column;flex:1;gap:4px;min-width:0;padding-right:16px;display:flex}
 .wsx-row-title{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:400;line-height:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wsx-row-desc{color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:400;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wsx-selector{border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);height:36px;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;border:none;align-items:center;gap:12px;padding:0 14px;font-size:14px;line-height:22px;display:inline-flex;max-width:280px;flex:none}
+.wsx-row-desc{color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:400;line-height:18px;overflow-wrap:anywhere;white-space:normal}
+.wsx-selector{border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);height:36px;font:inherit;color:var(--dsw-alias-label-primary);cursor:pointer;border:none;align-items:center;gap:12px;padding:0 14px;font-size:14px;line-height:22px;display:inline-flex;min-width:0;max-width:60%;flex:0 1 auto}
 .wsx-selector:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .wsx-selector:disabled{color:var(--dsw-alias-label-dimmed);background:var(--dsw-alias-fill-tsp-secondary);cursor:default}
 .wsx-selector-label{display:flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsx-row>span{display:flex;align-items:center;flex:0 1 auto;min-width:0;max-width:60%}
+.wsx-row>span>.wsx-selector{max-width:100%;flex:1 1 auto}
+.wsx-menu-item{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:320px;padding:2px 0}
+.wsx-menu-item-name{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.wsx-menu-item-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);white-space:normal;overflow-wrap:anywhere}
 /* Searchable provider-grouped model menu, following the host's native
    ModelSelect geometry (search row, sticky provider headers, 34px rows). */
 .wsx-model-popover{position:fixed;z-index:2147483001;display:flex;flex-direction:column;padding:4px;overflow:hidden;pointer-events:auto;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-overlay);border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);box-shadow:var(--dsw-elevation-prominent,0 8px 24px rgba(0,0,0,.28));max-height:min(360px,calc(100vh - 96px))}
@@ -334,7 +396,7 @@ window.__ModuleLoader__.load({
 .wsx-model-check{flex:0 0 14px;display:grid;place-items:center;width:14px;height:14px;color:var(--dsw-alias-label-primary)}
 .wsx-model-empty{padding:8px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .wsx-chevron{flex:none;color:var(--dsw-alias-label-caption)}
-.wsx-dialog{width:min(620px,calc(100vw - 48px));max-width:min(620px,calc(100vw - 48px))}
+.wsx-dialog{width:min(480px,calc(100vw - 32px))!important;max-width:min(480px,calc(100vw - 32px))!important}
 .wsx-empty{padding:28px 0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .wsx-dialog-status{margin-top:10px;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .wsx-error{margin-top:12px;padding:9px 10px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent);color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:18px;word-break:break-word}
@@ -529,7 +591,12 @@ window.__ModuleLoader__.load({
       const current = options.find((option) => option.value === value)
       const items = options.map((option) => ({
         id: option.value,
-        label: option.label,
+        label: option.description === undefined
+          ? option.label
+          : h('span', { className: 'wsx-menu-item' }, [
+            h('span', { key: 'name', className: 'wsx-menu-item-name' }, option.label),
+            h('span', { key: 'desc', className: 'wsx-menu-item-desc' }, option.description),
+          ]),
         ...(option.disabled === true ? { disabled: true } : {}),
       }))
       const anchor = h('button', {
@@ -941,6 +1008,9 @@ window.__ModuleLoader__.load({
       }, ...catalog.presets.map((preset) => ({
         value: preset.id,
         label: `${displayPreset(catalog, preset.id, copy, t)}${typeof preset.broken === 'string' ? ' ⚠' : ''}`,
+        ...(presetDescription(catalog, preset.id, copy, t) === undefined
+          ? {}
+          : { description: presetDescription(catalog, preset.id, copy, t) }),
         disabled: typeof preset.broken === 'string',
       }))]
 
@@ -950,6 +1020,9 @@ window.__ModuleLoader__.load({
       }, ...catalog.permissions.map((permission) => ({
         value: permission.value,
         label: displayPermission(catalog, permission.value, copy, t),
+        ...(permissionDescription(catalog, permission.value) === undefined
+          ? {}
+          : { description: permissionDescription(catalog, permission.value) }),
       }))]
 
       const transcriptOptions = [{
@@ -1182,37 +1255,44 @@ window.__ModuleLoader__.load({
       const onSaved = React.useCallback(() => {
         void reload()
       }, [reload])
+      const cardContent = catalogState.phase === 'loading' || catalogState.phase === 'idle'
+        ? h(BusyLine, { key: 'loading', text: t('page.loading') })
+        : catalog === null
+          ? h('div', { key: 'error', className: 'wsx-empty' }, [
+            h('div', { key: 'msg' }, catalogState.error ?? t('error.load', { message: t('common.generic') })),
+            h(P.Button, { key: 'retry', variant: 'outline', onClick: () => { void reload() } }, t('page.retry')),
+          ])
+          : workspaces.length === 0
+            ? h('div', { key: 'empty', className: 'wsx-empty' }, t('page.empty'))
+            : workspaces.map((workspace) => h('div', {
+              key: workspace.workspaceId,
+              className: 'wsx-page-row',
+            }, [
+              h('div', { key: 'text', className: 'wsx-row-text' }, [
+                h('div', { key: 'title', className: 'wsx-row-title' }, workspace.title ?? workspace.path),
+                h('div', { key: 'path', className: 'wsx-row-desc', title: workspace.path }, workspace.path),
+                h('div', { key: 'summary', className: 'wsx-row-desc' }, workspace.configured
+                  ? summaryChips(catalog, workspace.settings, t, copy).join(' · ')
+                  : t('page.inherit')),
+              ]),
+              h(P.Button, {
+                key: 'edit',
+                variant: 'ghost',
+                className: 'wsx-row-action',
+                onClick: () => {
+                  void reload()
+                  setEditing(workspace)
+                },
+              }, t('page.edit')),
+            ]))
       return h(React.Fragment, null, [
-        h('div', { key: 'page', className: 'wsx-page' },
-          catalogState.phase === 'loading' || catalogState.phase === 'idle'
-            ? h(BusyLine, { key: 'loading', text: t('page.loading') })
-            : catalog === null
-              ? h('div', { key: 'error', className: 'wsx-empty' }, [
-                h('div', { key: 'msg' }, catalogState.error ?? t('error.load', { message: t('common.generic') })),
-                h(P.Button, { key: 'retry', variant: 'outline', onClick: () => { void reload() } }, t('page.retry')),
-              ])
-              : workspaces.length === 0
-                ? h('div', { key: 'empty', className: 'wsx-empty' }, t('page.empty'))
-                : workspaces.map((workspace) => h('div', {
-                  key: workspace.workspaceId,
-                  className: 'wsx-row',
-                }, [
-                  h('div', { key: 'text', className: 'wsx-row-text' }, [
-                    h('div', { key: 'title', className: 'wsx-row-title' }, workspace.title ?? workspace.path),
-                    h('div', { key: 'path', className: 'wsx-row-desc', title: workspace.path }, workspace.path),
-                    h('div', { key: 'summary', className: 'wsx-row-desc' }, workspace.configured
-                      ? summaryChips(catalog, workspace.settings, t, copy).join(' · ')
-                      : t('page.inherit')),
-                  ]),
-                  h(P.Button, {
-                    key: 'edit',
-                    variant: 'outline',
-                    onClick: () => {
-                      void reload()
-                      setEditing(workspace)
-                    },
-                  }, t('page.edit')),
-                ]))),
+        h('section', { key: 'page', className: 'wsx-page' }, [
+          h('h2', { key: 'title', className: 'wsx-page-title' }, t('page.title')),
+          h('div', { key: 'group', className: 'wsx-group' }, [
+            h('h3', { key: 'group-title', className: 'wsx-group-title' }, t('page.groupTitle')),
+            h('div', { key: 'card', className: 'wsx-card' }, cardContent),
+          ]),
+        ]),
         editing === null || catalog === null ? null : h(WorkspaceSettingsDialog, {
           key: 'dialog',
           t,
@@ -1560,6 +1640,18 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, DICT), 'workspace-settings: dictionaries')
         const t = ctx.locale.bind(NS)
         const translate = (key, params) => interpolate(t(key, params), params)
+        try {
+          const presetText = ctx.locale.bind('settings.agentPreset')
+          if (typeof presetText === 'function') officialPresetText = presetText
+        } catch {
+          officialPresetText = null
+        }
+        try {
+          const permissionText = ctx.locale.bind('settings.permission')
+          if (typeof permissionText === 'function') officialPermissionText = permissionText
+        } catch {
+          officialPermissionText = null
+        }
         const client = createClientActions(ctx)
 
         const slotsService = ctx.get('slots')

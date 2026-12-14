@@ -4,9 +4,33 @@
 
 ## Versioning
 
-Semantic versioning. The plugin targets DSH `0.2.2-rc.3` and declares
-`engines.dsh = ">=0.2.2-rc.3 <0.3.0-0"`. Breaking DSH integrations may require a matching
+Semantic versioning. The plugin targets DSH `0.3.0-rc.1` and declares
+`engines.dsh = ">=0.3.0-rc.1 <0.4.0-0"`. Breaking DSH integrations may require a matching
 plugin release even when the plugin's own behavior is unchanged.
+
+## v1.2.0 — 2026-12-14
+
+First release targeting DSH 0.3.
+
+### Features
+
+- The settings page now matches DSH 0.3's title/group/card layout instead of the old flat
+  row list.
+- Built-in mode and permission labels, and the mode menu descriptions, are read directly from
+  the host's `settings.agentPreset` and `settings.permission` dictionaries. Chat mode and its
+  description therefore appear with the same wording as DSH.
+- Model options now come from the 0.3 `modelController` catalog.
+
+### Fixes
+
+- DSH 0.3 compatibility: widened `engines.dsh`, adapted projection reads to
+  `getProjections`, and kept the native context-menu action working.
+
+Install:
+
+```sh
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
+```
 
 ## v1.1.0 — 2026-11-16
 

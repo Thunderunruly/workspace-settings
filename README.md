@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-workspace-settings)](https://www.npmjs.com/package/dsh-workspace-settings)
 [![GitHub stars](https://img.shields.io/github/stars/Thunderunruly/workspace-settings?style=social)](https://github.com/Thunderunruly/workspace-settings)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.3-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -14,9 +14,10 @@ for the Chat transcript, its own work-details level and collapse timing. New ses
 workspace start from that workspace's values instead of one global setting, while in-session
 choices keep winning.
 
-Built on the official DSH UI primitives: the Workspace Settings dialog uses the host
-`Modal` / `Menu` / `Button` / `Input` components and the same row geometry as the built-in
-General Settings page. Changes apply immediately; there is no Save/Cancel step.
+Built on the official DSH UI primitives. The settings page follows DSH's current
+title/group/card layout; the Workspace Settings dialog uses the host `Modal` / `Menu` /
+`Button` components, and built-in mode/permission labels and mode descriptions come directly
+from DSH's own locale dictionaries. Changes apply immediately; there is no Save/Cancel step.
 
 ## Screenshot
 
@@ -70,13 +71,16 @@ follow it too.*
   effort is recorded as the session's selection immediately, so the composer shows both
   before the first message instead of keeping the global default. In-session overrides still
   win: the plugin only replaces values that still look global-default- or workspace-derived.
-- **Official labels** — built-in presets and permissions render as **Standard mode / PTC mode
-  / Minimal mode / Creator mode** and **Read Only / Workspace Write / Full access / Auto
-  review**, never as machine keys such as `standard` or `workspace-write`.
+- **Official labels and descriptions** — built-in presets and permissions render with the
+  active DSH locale, including **Standard mode / Chat mode / PTC mode / Minimal mode /
+  Creator mode** and **Read Only / Workspace Write / Full access / Auto review**. Mode menu
+  descriptions are read from ui-agent-preset's locale dictionaries, so they stay in sync
+  instead of being copied into this plugin.
 - **Immediate save** — every selector writes on change, exactly like General Settings;
   closing the dialog keeps what you picked and only failures are surfaced.
 - **Native chrome** — the menu, modal, selectors and settings rows reuse the host primitives
-  and theme tokens, so light/dark switching and future theme changes apply automatically.
+  and theme tokens. The settings page follows the current DSH card/group layout, so light/dark
+  switching and future theme changes apply automatically.
 - **Native model picker** — the model field uses a searchable, provider-grouped menu with a
   bounded height and sticky provider headings, matching the composer's model picker; long
   third-party catalogs no longer overflow the viewport.
@@ -86,8 +90,8 @@ follow it too.*
 ## Requirements
 
 - **DeepSeek Harness (DSH)** with the Web UI and plugin support. Developed and verified
-  against DSH `0.2.2-rc.3` (desktop profile).
-- **Recommended DSH version:** `0.2.2-rc.3`; supported range: `>=0.2.2-rc.3 <0.3.0-0`
+  against DSH `0.3.0-rc.1` (desktop profile).
+- **Recommended DSH version:** `0.3.0-rc.1`; supported range: `>=0.3.0-rc.1 <0.4.0-0`
   (declared as `engines.dsh` in `package.json`).
 - The plugin is ESM (`"type": "module"`) and loads `react` plus the host UI primitives from
   the running DSH client; no runtime dependencies are bundled.
@@ -106,7 +110,7 @@ dsh plugin --profile <profile> add dsh-workspace-settings
 Install a pinned version or upgrade later:
 
 ```sh
-dsh plugin --profile <profile> add dsh-workspace-settings@1.1.0
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
 dsh plugin --profile <profile> add dsh-workspace-settings@latest
 ```
 
@@ -188,7 +192,7 @@ Setting every dimension back to **Follow global default** removes the workspace 
 
 ## Work-details preferences
 
-DSH 0.2.2 stores **work details** and **collapse timing** as global Chat preferences
+DSH 0.3 stores **work details** and **collapse timing** as global Chat preferences
 (`ui-chat`), not per session. The plugin therefore treats its workspace value as a
 presentation override:
 
@@ -209,16 +213,16 @@ Two halves ship in one bundle:
 - **`index.js`** — host half. Owns the JSON store, exposes two authenticated POST routes
   (`/api/workspace-settings/catalog`, `/api/workspace-settings/save`), and listens to
   `agent/created` to apply workspace defaults to blank ordinary sessions. It uses the public
-  `workspaceRegistry`, `agentPresets`, `permissionPresets`, `sessionController` and
-  `agentDefaultModel` services and the Session projections for blankness/preset/pending-model
+  `workspaceRegistry`, `agentPresets`, `permissionPresets`, `modelController` and
+  `agentDefaultModel` services, and Session projections for blankness/preset/pending-model
   state.
 - **`client.js`** — client half. Registers a `settings.section` page and a `shell.overlay`
-  layer. The overlay recognizes the documented `data-row-key="workspace:<id>"` row,
-  intercepts its menu trigger (and right-click), and renders the menu with the official
-  `Menu` primitive; rename/delete call the public `ctx.workspaces` service. The settings
-  dialog uses official `Modal` / `Button` / `Input` and the same row/selector geometry as the
-  built-in permission settings row. A small watcher follows the active session and applies
-  the Chat presentation preferences.
+  layer. The `settings.section` page uses the current DSH title/group/card layout, and the
+  **Workspace settings** action joins the native workspace context menu through
+  `ctx.contextMenus`; the menu itself stays host-owned. The dialog uses official `Modal` /
+  `Menu` / `Button`, and the built-in mode/permission copy and mode descriptions are bound
+  directly from the official client locale namespaces. A small watcher follows the active
+  session and applies the Chat presentation preferences.
 - **`cordis.patch.yml`** — bundle patch that inserts the plugin row into the profile.
 
 The model override is installed as Agent-scoped `system-prompt/assemble` and

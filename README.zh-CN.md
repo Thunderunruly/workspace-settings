@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-workspace-settings)](https://www.npmjs.com/package/dsh-workspace-settings)
 [![GitHub stars](https://img.shields.io/github/stars/Thunderunruly/workspace-settings?style=social)](https://github.com/Thunderunruly/workspace-settings)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.2--rc.3-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
 
 [English](README.md) | **简体中文**
 
@@ -12,8 +12,9 @@
 模式、权限预设、模型、推理强度，以及 Chat 的工作步骤展示级别与收起时机。在该工作区新建
 会话时直接使用这些值，不再只有一份全局设置；会话内手动修改仍然优先。
 
-界面基于 DSH 官方 UI 原语：工作区设置对话框使用宿主的 `Modal` / `Menu` / `Button` /
-`Input`，行结构与内置「通用设置」一致。修改立即生效，没有保存 / 取消步骤。
+界面基于 DSH 官方 UI 原语：设置页采用 DSH 当前的标题 / 分组 / 卡片布局；工作区设置对话框
+使用宿主的 `Modal` / `Menu` / `Button`，内置模式与权限文案、模式描述直接读取 DSH 自己的
+语言字典。修改立即生效，没有保存 / 取消步骤。
 
 ## 截图
 
@@ -63,22 +64,22 @@
   工作区模型及其强度会立即写为该会话已选中的值，首个消息之前输入区就显示工作区模型与强度，
   而不是继续显示全局默认；会话内的显式修改仍然优先——插件只会替换“看起来仍来自全局默认或
   上次工作区设置”的值。
-- **官方文案**：内置模式与权限显示为 **标准模式 / PTC 模式 / 极简模式 / 创造模式**、
-  **仅可查看 / 工作区内修改 / 完全权限 / 自动审查**，不会显示 `standard`、
-  `workspace-write` 这类机器键名。
+- **官方文案与描述**：内置模式与权限按当前 DSH 语言显示，包括 **标准模式 / 聊天模式 /
+  PTC 模式 / 极简模式 / 创造模式**、**仅可查看 / 工作区内修改 / 完全权限 / 自动审查**。
+  模式菜单的描述直接读取 ui-agent-preset 的语言字典，不再由本插件抄一份。
 - **即时保存**：每个下拉选择后立即写入，与通用设置一致；关闭对话框即保留已选项，仅失败时
   给出提示。
-- **原生外观**：菜单、弹窗、选择器与设置行都复用宿主原语和主题 token，浅色 / 深色切换与
-  后续主题变化自动跟随。
+- **原生外观**：菜单、弹窗、选择器与设置行都复用宿主原语和主题 token；设置页采用当前
+  DSH 的分组卡片布局，浅色 / 深色切换与后续主题变化自动跟随。
 - **原生模型选择器**：模型字段使用可搜索、按 provider 分组、固定最大高度且分组标题吸顶的
   菜单，与输入区的模型选择器一致；第三方模型再多也不会超出视口。
 - **本地、安静**：设置保存在 DSH home 下的一个 JSON 文件；无遥测、无网络请求。
 
 ## 环境要求
 
-- **DeepSeek Harness（DSH）**，需支持 Web UI 与插件；开发与验证基于 DSH `0.2.2-rc.3`
+- **DeepSeek Harness（DSH）**，需支持 Web UI 与插件；开发与验证基于 DSH `0.3.0-rc.1`
   桌面端 profile。
-- **推荐 DSH 版本：** `0.2.2-rc.3`；支持范围：`>=0.2.2-rc.3 <0.3.0-0`（在 `package.json`
+- **推荐 DSH 版本：** `0.3.0-rc.1`；支持范围：`>=0.3.0-rc.1 <0.4.0-0`（在 `package.json`
   的 `engines.dsh` 中声明）。
 - 插件包为 ESM（`"type": "module"`），运行时从宿主客户端加载 `react` 与 UI 原语，不打包
   额外依赖。
@@ -96,7 +97,7 @@ dsh plugin --profile <profile> add dsh-workspace-settings
 安装指定版本或升级：
 
 ```sh
-dsh plugin --profile <profile> add dsh-workspace-settings@1.1.0
+dsh plugin --profile <profile> add dsh-workspace-settings@1.2.0
 dsh plugin --profile <profile> add dsh-workspace-settings@latest
 ```
 
@@ -171,7 +172,7 @@ git clone https://github.com/Thunderunruly/workspace-settings.git
 
 ## 工作步骤展示与收起时机
 
-DSH 0.2.2 把 **工作步骤展示** 与 **工作步骤收起时机** 存为全局 Chat 偏好（`ui-chat`），
+DSH 0.3 把 **工作步骤展示** 与 **工作步骤收起时机** 存为全局 Chat 偏好（`ui-chat`），
 而不是会话级设置。插件把工作区值当作“展示期覆盖”：
 
 1. 当前激活会话属于带该值的工作区时，插件把官方 Chat 偏好切换到工作区值；
@@ -188,12 +189,11 @@ Session 事件。
 - **`index.js`** — 宿主端。拥有 JSON 存储，暴露两个需认证的 POST 路由
   （`/api/workspace-settings/catalog`、`/api/workspace-settings/save`），并监听
   `agent/created`，把工作区默认值应用到空白普通会话。它使用公开的
-  `workspaceRegistry`、`agentPresets`、`permissionPresets`、`sessionController` 与
+  `workspaceRegistry`、`agentPresets`、`permissionPresets`、`modelController` 与
   `agentDefaultModel` 服务，以及 Session 投影判断空白 / 预设 / 待应用模型状态。
-- **`client.js`** — 客户端。注册 `settings.section` 页面与 `shell.overlay` 浮层；浮层识别
-  文档化的 `data-row-key="workspace:<id>"` 行，接管该行菜单按钮（与右键），用官方 `Menu`
-  渲染菜单；重命名 / 删除调用公开的 `ctx.workspaces` 服务。设置对话框使用官方
-  `Modal` / `Button` / `Input`，行与选择器几何与内置权限设置行一致。另有一个轻量
+- **`client.js`** — 客户端。注册 `settings.section` 页面与 `shell.overlay` 浮层；「工作区设置」
+  通过官方 `contextMenus` API 加入原生工作区菜单，菜单本身仍由宿主渲染；设置对话框使用
+  官方 `Modal` / `Menu` / `Button`，模式与权限文案直接绑定官方语言命名空间。另有一个轻量
   watcher 跟随当前激活会话应用 Chat 展示偏好。
 - **`cordis.patch.yml`** — 把插件行插入 profile 的 bundle patch。
 

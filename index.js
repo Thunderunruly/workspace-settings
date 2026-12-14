@@ -398,11 +398,20 @@ export function apply(ctx) {
   }
 
   function modelCatalog() {
-    const service = ctx.get('sessionController')
-    if (service === undefined || typeof service.modelCatalog !== 'function') {
+    const modern = ctx.get('modelController')
+    const service = modern !== undefined && typeof modern.catalog === 'function'
+      ? undefined
+      : ctx.get('sessionController')
+    if (
+      (modern === undefined || typeof modern.catalog !== 'function')
+      && (service === undefined || typeof service.modelCatalog !== 'function')
+    ) {
       return Promise.resolve({ models: [], defaultModel: undefined })
     }
-    return Promise.resolve(service.modelCatalog()).then((catalog) => {
+    const read = modern !== undefined && typeof modern.catalog === 'function'
+      ? modern.catalog()
+      : service.modelCatalog()
+    return Promise.resolve(read).then((catalog) => {
       const models = []
       for (const group of catalog?.groups ?? []) {
         for (const model of group.models ?? []) {
@@ -506,10 +515,32 @@ export function apply(ctx) {
 
   /* ---------------- Session inheritance ---------------- */
 
-  function isBlank(session) {
+  /**
+   * Read one client-visible Session projection across DSH releases.
+   *
+   * DSH 0.2 exposed `stateOf(session, key)` directly on the service; DSH 0.3
+   * replaced it with `getProjections(session, keys)`. Keeping both reads here
+   * also lets the plugin run against either shape while the projection handle
+   * API is used elsewhere.
+   */
+  function projectionValue(session, key) {
     const projections = ctx.get('sessionProjections')
+    if (projections === undefined) return undefined
     try {
-      const boundary = projections?.stateOf?.(session, 'turnBoundary')
+      if (typeof projections.getProjections === 'function') {
+        const snapshot = projections.getProjections(session, [key])
+        return snapshot?.values?.[key]
+      }
+      return projections.stateOf?.(session, key)
+    } catch {
+      return undefined
+    }
+  }
+
+  function isBlank(session) {
+    try {
+      const boundary = ctx.get('agents')?.turnBoundaryOf?.(session)
+        ?? projectionValue(session, 'turnBoundary')
       if (boundary !== undefined && boundary !== null) {
         return boundary.openTurnStartSeq === null && (boundary.lastTurn ?? 0) === 0
       }
@@ -524,20 +555,18 @@ export function apply(ctx) {
   }
 
   function agentPresetOf(session) {
+    const projected = projectionValue(session, 'agentPreset')
+    if (projected !== undefined) return projected
     try {
-      return ctx.get('sessionProjections')?.stateOf?.(session, 'agentPreset')
+      return ctx.get('agentPresets')?.presetForSession?.(session) ?? undefined
     } catch {
       return undefined
     }
   }
 
   function pendingModelOf(session) {
-    try {
-      const projection = ctx.get('sessionProjections')?.stateOf?.(session, 'modelSelection')
-      return projection?.pending ?? undefined
-    } catch {
-      return undefined
-    }
+    const projection = projectionValue(session, 'modelSelection')
+    return projection?.pending ?? undefined
   }
 
   function sameModelSelection(left, right) {

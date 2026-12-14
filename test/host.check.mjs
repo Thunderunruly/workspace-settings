@@ -173,8 +173,9 @@ function makeCtx(state) {
   })
   serviceMap.set('agentPresets', presets)
   serviceMap.set('permissionPresets', permissions)
-  serviceMap.set('sessionController', {
-    async modelCatalog() {
+  serviceMap.set('sessionController', {})
+  serviceMap.set('modelController', {
+    async catalog() {
       return {
         default: { provider: 'deepseek', model: 'deepseek-chat' },
         groups: [{ id: 'deepseek', name: 'DeepSeek', models }],
@@ -192,6 +193,11 @@ function makeCtx(state) {
   })
   serviceMap.set('agents', agents)
   serviceMap.set('sessionProjections', {
+    getProjections(session, keys) {
+      const values = {}
+      for (const key of keys ?? []) values[key] = this.stateOf(session, key)
+      return { values }
+    },
     stateOf(session, key) {
       const agent = [...state.agentStates.keys()].find((entry) => entry.session === session)
       const values = state.agentStates.get(agent) ?? {}
