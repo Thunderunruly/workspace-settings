@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-workspace-settings)](https://www.npmjs.com/package/dsh-workspace-settings)
 [![GitHub stars](https://img.shields.io/github/stars/Thunderunruly/workspace-settings?style=social)](https://github.com/Thunderunruly/workspace-settings)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
 
 [English](README.md) | **简体中文**
 
@@ -80,9 +80,9 @@
 
 ## 环境要求
 
-- **DeepSeek Harness（DSH）**，需支持 Web UI 与插件；开发与验证基于 DSH `0.3.0-rc.1`
+- **DeepSeek Harness（DSH）**，需支持 Web UI 与插件；开发与验证基于 DSH `0.4.0-rc.1`
   桌面端 profile。
-- **推荐 DSH 版本：** `0.3.0-rc.1`；支持范围：`>=0.3.0-rc.1 <0.4.0-0`（在 `package.json`
+- **推荐 DSH 版本：** `0.4.0-rc.1`；支持范围：`^0.3.0-rc.1 || ^0.4.0-rc.1`（在 `package.json`
   的 `engines.dsh` 中声明）。
 - 插件包为 ESM（`"type": "module"`），运行时从宿主客户端加载 `react` 与 UI 原语，不打包
   额外依赖。
@@ -170,8 +170,10 @@ git clone https://github.com/Thunderunruly/workspace-settings.git
 | 工作步骤展示 / 收起时机的全局基线 | 浏览器 `localStorage` 键 `dsh-workspace-settings:chat-baseline:v1` |
 | 每个会话的“上次应用”缓存 | 同一 `settings.json` 的 `sessions` 段（派生缓存，可安全丢失） |
 
-工作区以规范化路径为键，因此重命名工作区不会丢失设置。把某一项改回 **跟随全局默认** 会
-从存储中移除对应覆盖；所有项都跟随全局时，该工作区记录会被删除。
+设置以工作区的主目录为键，因此重命名工作区不会丢失设置。DSH 0.4 起一个工作区拥有一个可包含
+多个目录的环境：主目录是键，会话按工作区成员归属匹配，所以同一个工作区里任意目录下启动的会话
+都会应用同一份设置（DSH 0.3 回退到按会话目录匹配）。
+把某一项改回 **跟随全局默认** 会从存储中移除对应覆盖；所有项都跟随全局时，该工作区记录会被删除。
 
 ## 工作步骤展示与收起时机
 

@@ -167,7 +167,7 @@ function makeCtx(state) {
       },
     },
   ]
-  serviceMap.set('workspaceRegistry', {
+  serviceMap.set('workspaceRegistry', state.workspaceRegistry ?? {
     list: () => [workspace],
     get: (id) => (String(id) === workspace.id ? workspace : undefined),
   })
@@ -380,4 +380,61 @@ test('catalog, save, reset and inheritance', async () => {
   assert.equal(resetResponse.body.value.catalog.workspaces[0].configured, false)
 
   await rm(home, { recursive: true, force: true })
+})
+
+test('DSH 0.4 workspace environments resolve main directory and Session membership', async () => {
+  const mainDirectory = process.platform === 'win32' ? 'C:\\Projects\\env-main' : '/projects/env-main'
+  const extraDirectory = process.platform === 'win32' ? 'C:\\Projects\\env-extra' : '/projects/env-extra'
+  const state = { agentStates: new Map(), memberIds: new Set() }
+  const workspace04 = {
+    id: 'ws-04',
+    title: 'env-demo',
+    defaultEnvironmentId: 'env-1',
+    // DSH 0.4 workspaces have no `path`; they own an environment.
+    hasSession: (sessionId) => state.memberIds.has(sessionId),
+  }
+  state.workspaceRegistry = {
+    list: () => [workspace04],
+    get: (id) => (String(id) === workspace04.id ? workspace04 : undefined),
+    environments: {
+      mainDirectory: (id) => (id === 'env-1' ? mainDirectory : undefined),
+      get: (id) => (id === 'env-1'
+        ? { environmentId: 'env-1', resources: [{ kind: 'dir', path: mainDirectory }, { kind: 'dir', path: extraDirectory }] }
+        : undefined),
+    },
+  }
+  const ctx = makeCtx(state)
+  mod.apply(ctx)
+  ctx.__routes = state.routes
+  await new Promise((resolve) => setTimeout(resolve, 80))
+
+  const agent = fakeAgent(state, { cwd: extraDirectory })
+  state.memberIds.add(agent.id)
+
+  const catalog = (await callRoute(ctx, {})).body.value
+  assert.equal(catalog.workspaces.length, 1)
+  assert.equal(catalog.workspaces[0].workspaceId, 'ws-04')
+  assert.equal(catalog.workspaces[0].path, mainDirectory)
+  assert.deepEqual(catalog.workspaces[0].directories, [mainDirectory, extraDirectory])
+  assert.equal(catalog.workspaces[0].configured, false)
+
+  // Saving keys the record by the main directory and re-applies to the blank
+  // Session that lives in the workspace's secondary folder.
+  const saveResponse = await callRoute(ctx, {
+    __method: 'save',
+    workspaceId: 'ws-04',
+    settings: { preset: 'creative' },
+  })
+  assert.equal(saveResponse.status, 200, JSON.stringify(saveResponse.body))
+  assert.equal(saveResponse.body.ok, true)
+  assert.equal(saveResponse.body.value.applied, 1)
+  assert.equal(state.agentStates.get(agent).preset, 'creative')
+  assert.equal(saveResponse.body.value.catalog.workspaces[0].configured, true)
+  assert.equal(saveResponse.body.value.catalog.workspaces[0].settings.preset, 'creative')
+
+  const stored = JSON.parse(await readFile(join(home, 'storages', 'workspace-settings', 'settings.json'), 'utf8'))
+  const keys = Object.keys(stored.workspaces)
+  assert.equal(keys.length, 1)
+  assert.ok(keys[0].endsWith('env-main'))
+  assert.equal(stored.workspaces[keys[0]].workspaceId, 'ws-04')
 })

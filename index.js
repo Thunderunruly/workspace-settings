@@ -330,6 +330,88 @@ export function apply(ctx) {
     return database.workspaces[key]
   }
 
+  /**
+   * The main directory of a Workspace across DSH releases. 0.4 dropped
+   * `Workspace.path` and owns a default environment instead; 0.3 keeps `path`.
+   */
+  function workspaceMainDirectory(workspace) {
+    if (workspace === undefined || workspace === null) return undefined
+    try {
+      const registry = ctx.get('workspaceRegistry')
+      const environments = registry?.environments
+      const environmentId = workspace.defaultEnvironmentId
+      if (environments !== undefined && environmentId !== undefined && typeof environments.mainDirectory === 'function') {
+        const directory = environments.mainDirectory(environmentId)
+        if (typeof directory === 'string' && directory !== '') return directory
+      }
+    } catch {
+      // fall through to the 0.3 record shape
+    }
+    return typeof workspace.path === 'string' ? workspace.path : undefined
+  }
+
+  /** Every directory a Workspace's default environment lists (0.4+), main first. */
+  function workspaceDirectories(workspace) {
+    const directories = []
+    const main = workspaceMainDirectory(workspace)
+    if (typeof main === 'string' && main !== '') directories.push(main)
+    try {
+      const registry = ctx.get('workspaceRegistry')
+      const environments = registry?.environments
+      const environmentId = workspace?.defaultEnvironmentId
+      if (environments !== undefined && environmentId !== undefined && typeof environments.get === 'function') {
+        const environment = environments.get(environmentId)
+        for (const resource of Array.isArray(environment?.resources) ? environment.resources : []) {
+          const directory = typeof resource?.path === 'string' ? resource.path : undefined
+          if (directory !== undefined && directory !== '' && !directories.includes(directory)) directories.push(directory)
+        }
+      }
+    } catch {
+      // an older registry only knows the main directory
+    }
+    return directories
+  }
+
+  /** The Workspace that accounts for a Session, when the registry tracks membership (0.4+). */
+  function workspaceForSession(sessionId) {
+    try {
+      const registry = ctx.get('workspaceRegistry')
+      for (const workspace of registry?.list?.() ?? []) {
+        try {
+          if (typeof workspace?.hasSession === 'function') {
+            if (workspace.hasSession(sessionId)) return workspace
+            continue
+          }
+          if (Array.isArray(workspace?.sessionIds) && workspace.sessionIds.includes(sessionId)) return workspace
+        } catch {
+          // a registry without membership APIs falls back to cwd matching
+        }
+      }
+    } catch {
+      // registry unavailable
+    }
+    return undefined
+  }
+
+  /**
+   * The stored settings entry for a Session: its Workspace membership first
+   * (0.4 lets a Workspace own several directories), then the legacy cwd match.
+   */
+  function entryForSession(sessionId, cwd) {
+    const workspace = workspaceForSession(sessionId)
+    if (workspace !== undefined) {
+      const key = normalizePathKey(workspaceMainDirectory(workspace))
+      if (key !== undefined) {
+        const entry = database.workspaces[key]
+        if (entry !== undefined) return entry
+      }
+      const id = String(workspace.id)
+      const byId = Object.values(database.workspaces).find((row) => row.workspaceId === id)
+      if (byId !== undefined) return byId
+    }
+    return entryForCwd(cwd)
+  }
+
   function rememberApplied(sessionId, value) {
     database.sessions[sessionId] = { ...value, at: Date.now() }
     if (rememberTimer !== undefined) return
@@ -478,12 +560,15 @@ export function apply(ctx) {
     const workspaces = []
     try {
       for (const workspace of workspaceRegistry?.list?.() ?? []) {
-        const key = normalizePathKey(workspace.path)
-        const entry = key === undefined ? undefined : data.workspaces[key]
+        const path = workspaceMainDirectory(workspace)
+        const key = normalizePathKey(path)
+        const entry = (key === undefined ? undefined : data.workspaces[key])
+          ?? Object.values(data.workspaces).find((row) => row.workspaceId === String(workspace.id))
         workspaces.push({
           workspaceId: String(workspace.id),
-          title: workspace.title ?? workspace.path,
-          path: workspace.path,
+          title: workspace.title ?? path,
+          path,
+          directories: workspaceDirectories(workspace),
           ...key === undefined ? {} : { key },
           settings: sanitizeCatalogSettings(entry, presets, permissions, modelInfo),
           configured: entry !== undefined,
@@ -643,7 +728,7 @@ export function apply(ctx) {
     const decide = () => {
       try {
         if (session.requestHeader() !== undefined) return undefined
-        const entry = entryForCwd(session.header.cwd)
+        const entry = entryForSession(session.id, session.header.cwd)
         const selected = entry?.model
         if (selected === undefined || selected === null) return undefined
         const pending = pendingModelOf(session)
@@ -718,7 +803,7 @@ export function apply(ctx) {
     if (header.parentSession !== undefined) return false
     if (!isBlank(session)) return false
     const data = await store()
-    const entry = entryForCwd(header.cwd)
+    const entry = entryForSession(session.id, header.cwd)
     if (entry === undefined) return false
     const last = data.sessions[session.id]
     let changed = false
@@ -831,13 +916,16 @@ export function apply(ctx) {
     return changed
   }
 
-  async function applyToWorkspaceBlankSessions(workspacePath) {
+  async function applyToWorkspaceBlankSessions(workspaceId, workspacePath) {
     const key = normalizePathKey(workspacePath)
-    if (key === undefined) return 0
     let applied = 0
     for (const agent of ctx.get('agents')?.list?.() ?? []) {
       try {
-        if (normalizePathKey(agent.session.header.cwd) !== key) continue
+        const owner = workspaceForSession(agent.id)
+        const inWorkspace = owner !== undefined
+          ? String(owner.id) === String(workspaceId)
+          : (key !== undefined && normalizePathKey(agent.session.header.cwd) === key)
+        if (!inWorkspace) continue
         if (await applyToAgent(agent, 'workspace-settings-saved')) applied += 1
       } catch (error) {
         logger.warn(`workspace-settings: applying to session ${agent.id} failed: ${String(error)}`)
@@ -867,7 +955,7 @@ export function apply(ctx) {
       const agent = ctx.get('agents')?.get?.(sessionId)
       if (presets === undefined || agent === undefined) return
       const data = await store()
-      const entry = entryForCwd(header.cwd)
+      const entry = entryForSession(sessionId, header.cwd)
       if (entry === undefined) return
       const catalog = await presetCatalog(true)
       const target = entry.preset ?? catalog.defaultPreset
@@ -940,7 +1028,7 @@ export function apply(ctx) {
       } catch (error) {
         throw new ApiError('bad-request', error instanceof Error ? error.message : String(error))
       }
-      const path = workspace.path
+      const path = workspaceMainDirectory(workspace)
       const key = normalizePathKey(path)
       if (key === undefined) throw new ApiError('bad-request', 'workspace path is not usable')
       const isEmpty = normalized.preset === null
@@ -961,7 +1049,7 @@ export function apply(ctx) {
       }
       await persist()
       await refreshModelIndex()
-      const applied = await applyToWorkspaceBlankSessions(path)
+      const applied = await applyToWorkspaceBlankSessions(workspaceId, path)
       return { catalog: await buildCatalog(), applied }
     }
     throw new ApiError('not-found', `unknown workspace-settings API method "${method}"`, 404)

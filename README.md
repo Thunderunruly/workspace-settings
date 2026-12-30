@@ -4,7 +4,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-workspace-settings)](https://www.npmjs.com/package/dsh-workspace-settings)
 [![GitHub stars](https://img.shields.io/github/stars/Thunderunruly/workspace-settings?style=social)](https://github.com/Thunderunruly/workspace-settings)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.4.0--rc.1-4a6cff)](https://github.com/deepseek-ai/deepseek-harness)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -94,8 +94,8 @@ follow it too.*
 ## Requirements
 
 - **DeepSeek Harness (DSH)** with the Web UI and plugin support. Developed and verified
-  against DSH `0.3.0-rc.1` (desktop profile).
-- **Recommended DSH version:** `0.3.0-rc.1`; supported range: `>=0.3.0-rc.1 <0.4.0-0`
+  against DSH `0.4.0-rc.1` (desktop profile).
+- **Recommended DSH version:** `0.4.0-rc.1`; supported range: `^0.3.0-rc.1 || ^0.4.0-rc.1`
   (declared as `engines.dsh` in `package.json`).
 - The plugin is ESM (`"type": "module"`) and loads `react` plus the host UI primitives from
   the running DSH client; no runtime dependencies are bundled.
@@ -191,7 +191,11 @@ There is no profile configuration field: everything lives in the plugin's own st
 | Chat baseline for work details / collapse timing | browser `localStorage` key `dsh-workspace-settings:chat-baseline:v1` |
 | Last-applied per-session cache | same `settings.json`, `sessions` section (derived cache, safe to lose) |
 
-Workspaces are keyed by their canonical path, so renaming a workspace keeps its values.
+Settings are keyed by the workspace's main directory, so renaming a workspace keeps its
+values. DSH 0.4 lets a workspace own an environment with one or more directories: the main
+directory is the key, and a Session is matched through workspace membership, so a Session
+started in any folder of the same workspace still receives the same settings (DSH 0.3 falls
+back to matching the Session directory).
 Setting every dimension back to **Follow global default** removes the workspace record.
 
 ## Work-details preferences

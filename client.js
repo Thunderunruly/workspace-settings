@@ -1693,7 +1693,12 @@ window.__ModuleLoader__.load({
           let settings
           if (active?.cwd && catalog !== null) {
             const key = normalize(active.cwd)
-            const workspace = (catalog.workspaces ?? []).find((row) => normalize(row.path) === key)
+            const workspace = (catalog.workspaces ?? []).find((row) => {
+              const directories = Array.isArray(row.directories) && row.directories.length > 0
+                ? row.directories
+                : [row.path]
+              return directories.some((directory) => normalize(directory) === key)
+            })
             settings = workspace?.settings
           }
           const desired = {
